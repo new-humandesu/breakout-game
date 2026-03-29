@@ -14,6 +14,9 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: #f6f6f6;
       background: radial-gradient(circle at top, #303f9f 0, #121212 45%, #000000 100%);
+      /* スクロール許可・横は封じるだけ */
+      overflow-y: auto;
+      overflow-x: hidden;
     }
     .game-shell {
       background: rgba(12, 12, 20, 0.9);
@@ -108,7 +111,7 @@
     }
     button:active:not(:disabled) {
       transform: translateY(1px);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.8);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.8);
       filter: brightness(0.94);
     }
     button:disabled {
@@ -214,7 +217,6 @@
           <button id="ballSpeedDownBtn"  class="btn-ball">ボール速-</button>
           <button id="ballSpeedBtn"      class="btn-ball">ボール速+ (60)</button>
 
-          <!-- ライフ系ボタン -->
           <button id="lifeMaxBtn"        class="btn-upgrade">ライフ上限+ (70)</button>
           <button id="lifeCurrentDownBtn" class="btn-upgrade">現在ライフ-</button>
           <button id="lifeCurrentUpBtn"   class="btn-upgrade">現在ライフ+</button>
@@ -262,13 +264,32 @@
     const blocksSpeedDownBtn = document.getElementById('blocksSpeedDownBtn');
     const blocksSpeedUpBtn   = document.getElementById('blocksSpeedUpBtn');
 
-    const sndPaddle   = new Audio('sounds/hit_paddle.wav');
-    const sndBlock    = new Audio('sounds/hit_block.wav');
-    const sndGameOver = new Audio('sounds/game_over.wav');
+    // オンラインSE
+    const sndPaddle   = new Audio('https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg');
+    const sndBlock    = new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg');
+    const sndGameOver = new Audio('https://actions.google.com/sounds/v1/cartoon/concussive_drum_hit.ogg');
 
     let soundEnabled = true;
+    let audioUnlocked = false;
+
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      [sndPaddle, sndBlock, sndGameOver].forEach(a => {
+        try {
+          a.volume = 0.001;
+          a.currentTime = 0;
+          a.play().then(() => {
+            a.pause();
+            a.currentTime = 0;
+            a.volume = 1.0;
+          }).catch(() => {});
+        } catch {}
+      });
+    }
+
     function playSound(audio) {
-      if (!soundEnabled) return;
+      if (!soundEnabled || !audioUnlocked) return;
       try { audio.currentTime = 0; audio.play(); } catch {}
     }
 
@@ -346,7 +367,7 @@
       statusEl.textContent = 'ブロック移動速度を上げました（倍率: ' + blocksSpeedFactor.toFixed(1) + '）';
     };
 
-    // セーブデータ
+    // セーブデータ（ここから下はロジックそのまま）
     let saveData = JSON.parse(localStorage.getItem('breakoutLifeRespecSave')) || {
       coins: 0,
       paddleWidth: BASE_PADDLE_WIDTH,
@@ -396,7 +417,6 @@
     let rightPressed = false;
     const keyMoveSpeed = 10;
 
-    // Gamepad 用抽象ボタン
     let virtualInputs = {
       start: false,
       pause: false,
@@ -406,7 +426,6 @@
     };
     let prevPadButtons = [];
 
-    // Gamepad 管理
     let gamepadIndex = null;
 
     window.addEventListener('gamepadconnected', (e) => {
@@ -460,7 +479,6 @@
         return now && !prev;
       }
 
-      // A:0, B:1, X:2, Y:3, RB:5 という一般的な割り当て
       if (justPressed(0)) virtualInputs.start = true;
       if (justPressed(1)) virtualInputs.pause = true;
       if (justPressed(2)) virtualInputs.sound = true;
@@ -642,10 +660,8 @@
     }
 
     function update() {
-      // Gamepad 入力を毎フレーム反映
       updateGamepadInput();
 
-      // Gamepad ボタン → 既存の操作に接続
       if (virtualInputs.start) startGame();
       if (virtualInputs.pause) togglePause();
       if (virtualInputs.sound) toggleSound();
@@ -664,7 +680,6 @@
       const ease = 0.15;
       buddyState.x += (targetBuddyX - buddyState.x) * ease;
 
-      // ブロックランダム移動
       if (blocksMoveEnabled) {
         const now = performance.now();
         if (now - lastBlocksMoveTime > blocksMoveInterval) {
@@ -784,6 +799,8 @@
     }
 
     function startGame() {
+      unlockAudio(); // ← ユーザー操作のタイミングで音解禁
+
       if (gameOver) {
         stage = 1;
         score = 0;
@@ -885,14 +902,25 @@
       if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
     });
 
+    // スマホタッチ操作（キャンバス限定・右端まで届く）
     canvas.addEventListener('touchstart', (e) => {
+      unlockAudio(); // タップでも音解禁
+      const rect = canvas.getBoundingClientRect();
+      const touch = e.touches[0];
+      const x = touch.clientX - rect.left;
+      paddle.x = x - paddle.width / 2;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+
       if (!gameRunning && !gameOver) {
         e.preventDefault();
         startGame();
+      } else {
+        e.preventDefault();
       }
     }, { passive: false });
 
-    window.addEventListener('touchmove', (e) => {
+    canvas.addEventListener('touchmove', (e) => {
       const rect = canvas.getBoundingClientRect();
       const touch = e.touches[0];
       const x = touch.clientX - rect.left;
@@ -907,7 +935,8 @@
       shop.style.display = (shop.style.display === 'none' || shop.style.display === '') ? 'block' : 'none';
     };
 
-    // パドル
+    // ここから下は元のまま（パドル/ボール速度/ライフ/セーブ など）
+
     document.getElementById('paddleBtn').onclick = () => {
       const cost = 50;
       const maxWidth = 260;
@@ -955,7 +984,6 @@
       updateUI();
     };
 
-    // ボール速度
     const ballSpeedDownBtn = document.getElementById('ballSpeedDownBtn');
 
     ballSpeedDownBtn.onclick = () => {
@@ -1003,7 +1031,6 @@
       }
     };
 
-    // ライフ上限ボタン
     const lifeMaxBtn = document.getElementById('lifeMaxBtn');
     lifeMaxBtn.onclick = () => {
       const cost = 70;
@@ -1041,7 +1068,6 @@
       }
     };
 
-    // 現在ライフ増減ボタン
     const lifeCurrentDownBtn = document.getElementById('lifeCurrentDownBtn');
     const lifeCurrentUpBtn   = document.getElementById('lifeCurrentUpBtn');
 
@@ -1066,7 +1092,6 @@
       }
     };
 
-    // ボール上限
     document.getElementById('ballCountBtn').onclick = () => {
       const hardCap = 5;
 
@@ -1198,7 +1223,6 @@
       statusEl.textContent = 'セーブデータをすべて消去しました（ページをリロードすると初期状態になります）';
     };
 
-    // 初期セットアップ
     saveData.shapeUnlocked    = saveData.shapeUnlocked || [true,false,false,false];
     saveData.shapeIndex       = saveData.shapeIndex || 0;
     saveData.ballSpeedLv      = saveData.ballSpeedLv || 1;
@@ -1214,4 +1238,4 @@
     loop();
   </script>
 </body>
-</html>
+</html>]
