@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Breakout Ultimate Life Respec + Time & Coins</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #f6f6f6;
+      background: radial-gradient(circle at top, #303f9f 0, #121212 45%, #000000 100%);
+    }
+    .game-shell {
+      background: rgba(12, 12, 20, 0.9);
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      padding: 12px 14px;
+      width: min(720px, 100vw - 16px);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-sizing: border-box;
+    }
+    h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e0e0ff;
+      text-align: center;
+    }
+    .canvas-wrap {
+      display: flex;
+      justify-content: center;
+    }
+    canvas {
+      border-radius: 12px;
+      border: 2px solid rgba(255,255,255,0.25);
+      background: #000;
+      touch-action: none;
+      max-width: 100%;
+      height: auto;
+    }
+    .ui-block {
+      border-radius: 12px;
+      background: radial-gradient(circle at left, rgba(255,255,255,0.06), rgba(0,0,0,0.8));
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hud-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-size: 11px;
+    }
+    .hud-tag {
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .hud-label { opacity: 0.7; }
+    .hud-value.coin  { color: #ffd54f; }
+    .hud-value.life  { color: #ef9a9a; }
+    .hud-value.stage { color: #80cbc4; }
+    .hud-value.shape { color: #ce93d8; }
+    .hud-value.ball  { color: #90caf9; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #f5f5f5;
+      background: linear-gradient(135deg, #424242, #1e1e1e);
+      box-shadow: 0 3px 0 rgba(0,0,0,0.5);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+      filter: brightness(1.08);
+    }
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.8);
+      filter: brightness(0.94);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-main   { background: linear-gradient(135deg, #ff9800, #f44336); }
+    .btn-shop   { background: linear-gradient(135deg, #26a69a, #00897b); }
+    .btn-save   { background: linear-gradient(135deg, #5c6bc0, #3949ab); }
+    .btn-upgrade{ background: linear-gradient(135deg, #ff7043, #f4511e); }
+    .btn-shape  { background: linear-gradient(135deg, #ab47bc, #8e24aa); }
+    .btn-ball   { background: linear-gradient(135deg, #29b6f6, #0288d1); }
+
+    #shop {
+      display: none;
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    .shop-title {
+      font-size: 10px;
+      opacity: 0.75;
+      margin-bottom: 4px;
+    }
+    .shop-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #status {
+      font-size: 10px;
+      opacity: 0.85;
+      min-height: 1.2em;
+    }
+    #bestTimeRow, #timerRow {
+      margin-top: 2px;
+      font-size: 10px;
+      opacity: 0.9;
+    }
+
+    @media (max-width: 480px) {
+      h2 { font-size: 16px; }
+      .game-shell { padding: 8px 8px; }
+      .ui-block { padding: 6px 6px; }
+      .hud-row { font-size: 10px; }
+      button { font-size: 10px; padding: 5px 8px; }
+      #status, #bestTimeRow, #timerRow { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <h2>BREAKOUT ULTIMATE (Respec + Time)</h2>
+
+    <div class="canvas-wrap">
+      <canvas id="canvas" width="600" height="500"></canvas>
+    </div>
+
+    <div class="ui-block">
+      <div class="hud-row">
+        <div class="hud-tag"><span class="hud-label">Coin</span><span class="hud-value coin"><span id="coinEl">0</span> 🪙</span></div>
+        <div class="hud-tag"><span class="hud-label">Score</span><span class="hud-value"><span id="scoreEl">0</span></span></div>
+        <div class="hud-tag"><span class="hud-label">Stage</span><span class="hud-value stage"><span id="stageEl">1</span></span></div>
+        <div class="hud-tag"><span class="hud-label">Life</span><span class="hud-value life"><span id="livesEl">3</span> ❤</span></div>
+        <div class="hud-tag"><span class="hud-label">Shape</span><span class="hud-value shape"><span id="shapeEl">四角</span></span></div>
+        <div class="hud-tag"><span class="hud-label">BallSpd</span><span class="hud-value ball"><span id="ballSpeedEl">1</span></span></div>
+        <div class="hud-tag">
+          <span class="hud-label">Balls</span>
+          <span class="hud-value ball">
+            <span id="ballCountEl">1</span> /
+            <span id="ballMaxEl">1</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="startBtn" class="btn-main">▶ スタート</button>
+        <button id="pauseBtn" class="btn-main">⏸ ポーズ</button>
+        <button id="soundBtn" class="btn-main">🔊 音ON</button>
+        <button id="buddyBtn" class="btn-main">👤 お供ON</button>
+        <button id="resetStageBtn" class="btn-main">🔁 ステージリセット</button>
+        <button id="shopBtn" class="btn-shop">🛒 ショップ</button>
+        <button id="timerBtn" class="btn-main">⏱ タイム計測 開始</button>
+        <button id="moveBlocksBtn" class="btn-main">🔀 ブロック移動OFF</button>
+        <button id="blocksSpeedDownBtn" class="btn-main">⏬ ブロック速-</button>
+        <button id="blocksSpeedUpBtn"   class="btn-main">⏫ ブロック速+</button>
+        <button id="exportBtn" class="btn-save">💾 保存</button>
+        <button id="importBtn" class="btn-save">📂 読み込み</button>
+        <button id="clearSaveBtn" class="btn-save">⚠ セーブ全消去</button>
+        <input type="file" id="fileInput" accept=".json" style="display:none;">
+
+        <button id="ballMinusBtn" class="btn-ball">－ ボール</button>
+        <button id="ballPlusBtn"  class="btn-ball">＋ ボール</button>
+      </div>
+
+      <div id="shop">
+        <div class="shop-title">アップグレード / 調整</div>
+        <div class="shop-grid">
+          <button id="paddleBtn"         class="btn-upgrade">パドル+ (50)</button>
+          <button id="paddleDownBtn"     class="btn-upgrade">パドル-</button>
+
+          <button id="ballSpeedDownBtn"  class="btn-ball">ボール速-</button>
+          <button id="ballSpeedBtn"      class="btn-ball">ボール速+ (60)</button>
+
+          <!-- ライフ系ボタン -->
+          <button id="lifeMaxBtn"        class="btn-upgrade">ライフ上限+ (70)</button>
+          <button id="lifeCurrentDownBtn" class="btn-upgrade">現在ライフ-</button>
+          <button id="lifeCurrentUpBtn"   class="btn-upgrade">現在ライフ+</button>
+
+          <button id="ballCountBtn"      class="btn-ball">ボール上限+ (80)</button>
+
+          <button id="shape0Btn"         class="btn-shape">四角 (0)</button>
+          <button id="shape1Btn"         class="btn-shape">丸 (20)</button>
+          <button id="shape2Btn"         class="btn-shape">星 (40)</button>
+          <button id="shape3Btn"         class="btn-shape">三角 (30)</button>
+        </div>
+      </div>
+
+      <p id="status">
+        PC: スペース / P / M / B / R / ←→ / マウス ｜ スマホ: タップで開始・スライドで移動 ｜ Pad: Lスティック/十字キーで移動, Aで開始, Bでポーズ, Xで音, Yでお供, RBでリセット
+      </p>
+      <p id="timerRow">Timer: 0.00 s</p>
+      <p id="bestTimeRow">Best Time: -</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const statusEl   = document.getElementById('status');
+    const coinEl     = document.getElementById('coinEl');
+    const scoreEl    = document.getElementById('scoreEl');
+    const stageEl    = document.getElementById('stageEl');
+    const livesEl    = document.getElementById('livesEl');
+    const shapeEl    = document.getElementById('shapeEl');
+    const ballSpeedEl= document.getElementById('ballSpeedEl');
+    const ballCountEl= document.getElementById('ballCountEl');
+    const ballMaxEl  = document.getElementById('ballMaxEl');
+    const fileInput  = document.getElementById('fileInput');
+    const pauseBtn   = document.getElementById('pauseBtn');
+    const soundBtn   = document.getElementById('soundBtn');
+    const buddyBtn   = document.getElementById('buddyBtn');
+    const resetStageBtn = document.getElementById('resetStageBtn');
+    const bestTimeRow = document.getElementById('bestTimeRow');
+    const timerRow = document.getElementById('timerRow');
+    const timerBtn = document.getElementById('timerBtn');
+    const clearSaveBtn = document.getElementById('clearSaveBtn');
+    const moveBlocksBtn = document.getElementById('moveBlocksBtn');
+    const blocksSpeedDownBtn = document.getElementById('blocksSpeedDownBtn');
+    const blocksSpeedUpBtn   = document.getElementById('blocksSpeedUpBtn');
+
+    const sndPaddle   = new Audio('sounds/hit_paddle.wav');
+    const sndBlock    = new Audio('sounds/hit_block.wav');
+    const sndGameOver = new Audio('sounds/game_over.wav');
+
+    let soundEnabled = true;
+    function playSound(audio) {
+      if (!soundEnabled) return;
+      try { audio.currentTime = 0; audio.play(); } catch {}
+    }
+
+    const BASE_PADDLE_WIDTH = 100;
+    const BASE_LIVES = 3;
+
+    // タイム
+    let stageStartTime = null;
+    let bestStageTime = parseFloat(localStorage.getItem('breakout_best_stage_time')) || null;
+    let timerRunning = false;
+    let timerStart = 0;
+    let timerElapsed = 0;
+    let timerHandle = null;
+
+    // ブロック移動
+    let blocksMoveEnabled = false;
+    let lastBlocksMoveTime = 0;
+    const blocksMoveInterval = 150;
+    let blocksSpeedFactor = 1.0;
+
+    function updateBestTimeLabel() {
+      if (bestStageTime == null) {
+        bestTimeRow.textContent = 'Best Time: -';
+      } else {
+        bestTimeRow.textContent = 'Best Time: ' + bestStageTime.toFixed(2) + ' s';
+      }
+    }
+
+    function updateTimerLabel() {
+      const sec = timerElapsed / 1000;
+      timerRow.textContent = 'Timer: ' + sec.toFixed(2) + ' s';
+    }
+
+    function timerLoop() {
+      if (!timerRunning) return;
+      const now = performance.now();
+      timerElapsed = now - timerStart;
+      updateTimerLabel();
+      timerHandle = requestAnimationFrame(timerLoop);
+    }
+
+    timerBtn.onclick = () => {
+      if (!timerRunning) {
+        timerRunning = true;
+        timerStart = performance.now();
+        timerElapsed = 0;
+        updateTimerLabel();
+        timerBtn.textContent = '⏱ タイム計測 停止';
+        timerHandle = requestAnimationFrame(timerLoop);
+        statusEl.textContent = '手動タイマーを開始しました';
+      } else {
+        timerRunning = false;
+        if (timerHandle) cancelAnimationFrame(timerHandle);
+        timerHandle = null;
+        updateTimerLabel();
+        timerBtn.textContent = '⏱ タイム計測 開始';
+        statusEl.textContent = '手動タイマーを停止しました（' + (timerElapsed/1000).toFixed(2) + 's）';
+      }
+    };
+
+    moveBlocksBtn.onclick = () => {
+      blocksMoveEnabled = !blocksMoveEnabled;
+      moveBlocksBtn.textContent = blocksMoveEnabled ? '🔀 ブロック移動ON' : '🔀 ブロック移動OFF';
+      statusEl.textContent = blocksMoveEnabled
+        ? 'ブロックがランダムに動きます（倍率: ' + blocksSpeedFactor.toFixed(1) + '）'
+        : 'ブロックの移動を停止しました';
+    };
+
+    blocksSpeedDownBtn.onclick = () => {
+      blocksSpeedFactor = Math.max(0.5, blocksSpeedFactor - 0.5);
+      statusEl.textContent = 'ブロック移動速度を下げました（倍率: ' + blocksSpeedFactor.toFixed(1) + '）';
+    };
+    blocksSpeedUpBtn.onclick = () => {
+      blocksSpeedFactor = Math.min(3.0, blocksSpeedFactor + 0.5);
+      statusEl.textContent = 'ブロック移動速度を上げました（倍率: ' + blocksSpeedFactor.toFixed(1) + '）';
+    };
+
+    // セーブデータ
+    let saveData = JSON.parse(localStorage.getItem('breakoutLifeRespecSave')) || {
+      coins: 0,
+      paddleWidth: BASE_PADDLE_WIDTH,
+      maxBoughtPaddleWidth: BASE_PADDLE_WIDTH,
+      shapeIndex: 0,
+      shapeUnlocked: [true, false, false, false],
+      ballSpeedLv: 1,
+      maxBoughtBallSpeedLv: 1,
+      maxBallLevel: 1,
+      currentBallLevel: 1,
+      maxLives: BASE_LIVES,
+      maxBoughtLives: BASE_LIVES
+    };
+    saveData.maxBoughtPaddleWidth   = saveData.maxBoughtPaddleWidth   || saveData.paddleWidth || BASE_PADDLE_WIDTH;
+    saveData.maxBoughtBallSpeedLv   = saveData.maxBoughtBallSpeedLv   || saveData.ballSpeedLv || 1;
+    saveData.maxLives               = saveData.maxLives               || BASE_LIVES;
+    saveData.maxBoughtLives         = saveData.maxBoughtLives         || saveData.maxLives    || BASE_LIVES;
+
+    let coins = saveData.coins || 0;
+    let score = 0;
+    let gameRunning = false;
+    let gameOver = false;
+    let paused = false;
+
+    let stage = 1;
+    let lives = saveData.maxLives;  // 現在ライフ
+
+    let paddle = {
+      x: 250,
+      y: 450,
+      width: saveData.paddleWidth || BASE_PADDLE_WIDTH,
+      height: 15
+    };
+
+    let buddy = {
+      offsetY: 20,
+      widthRatio: 0.5,
+      height: 10
+    };
+    let buddyEnabled = true;
+    let buddyState = { x: paddle.x };
+
+    let balls = [];
+    let blocks = [];
+
+    let leftPressed = false;
+    let rightPressed = false;
+    const keyMoveSpeed = 10;
+
+    // Gamepad 用抽象ボタン
+    let virtualInputs = {
+      start: false,
+      pause: false,
+      sound: false,
+      buddy: false,
+      reset: false,
+    };
+    let prevPadButtons = [];
+
+    // Gamepad 管理
+    let gamepadIndex = null;
+
+    window.addEventListener('gamepadconnected', (e) => {
+      gamepadIndex = e.gamepad.index;
+      statusEl.textContent = 'ゲームパッドが接続されました: ' + e.gamepad.id;
+    });
+
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (gamepadIndex === e.gamepad.index) {
+        gamepadIndex = null;
+        statusEl.textContent = 'ゲームパッドが切断されました';
+      }
+    });
+
+    function getGamepad() {
+      if (gamepadIndex == null) return null;
+      const pads = navigator.getGamepads();
+      if (!pads) return null;
+      return pads[gamepadIndex] || null;
+    }
+
+    function updateGamepadInput() {
+      const pad = getGamepad();
+      virtualInputs.start = false;
+      virtualInputs.pause = false;
+      virtualInputs.sound = false;
+      virtualInputs.buddy = false;
+      virtualInputs.reset = false;
+
+      if (!pad) {
+        prevPadButtons = [];
+        return;
+      }
+
+      const axes = pad.axes;
+      const buttons = pad.buttons;
+      const deadZone = 0.25;
+
+      let lx = axes[0] || 0;
+      if (Math.abs(lx) < deadZone) lx = 0;
+
+      const dpadLeft = buttons[14]?.pressed;
+      const dpadRight = buttons[15]?.pressed;
+
+      leftPressed = (lx < -deadZone) || dpadLeft;
+      rightPressed = (lx > deadZone) || dpadRight;
+
+      function justPressed(i) {
+        const now = buttons[i]?.pressed;
+        const prev = prevPadButtons[i] || false;
+        return now && !prev;
+      }
+
+      // A:0, B:1, X:2, Y:3, RB:5 という一般的な割り当て
+      if (justPressed(0)) virtualInputs.start = true;
+      if (justPressed(1)) virtualInputs.pause = true;
+      if (justPressed(2)) virtualInputs.sound = true;
+      if (justPressed(3)) virtualInputs.buddy = true;
+      if (justPressed(5)) virtualInputs.reset = true;
+
+      prevPadButtons = buttons.map(b => b.pressed);
+    }
+
+    const shapes = [
+      { name: '四角', draw: (x,y,w,h) => { ctx.fillRect(x,y,w,h); } },
+      { name: '丸',   draw: (x,y,w,h) => {
+          ctx.beginPath();
+          ctx.arc(x + w/2, y + h/2, Math.min(w,h)/2, 0, Math.PI*2);
+          ctx.fill();
+        }
+      },
+      { name: '星',   draw: (x,y,w,h) => drawStar(x + w/2, y + h/2, Math.min(w,h)/2, 5, 0.5) },
+      { name: '三角', draw: (x,y,w,h) => {
+          ctx.beginPath();
+          ctx.moveTo(x + w/2, y);
+          ctx.lineTo(x,       y + h);
+          ctx.lineTo(x + w,   y + h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    ];
+
+    function drawStar(cx, cy, r, points, innerRatio) {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const angle = i * Math.PI / points;
+        const radius = (i % 2 === 0) ? r : r * innerRatio;
+        const sx = cx + Math.cos(angle) * radius;
+        const sy = cy - Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function saveLocal() {
+      localStorage.setItem('breakoutLifeRespecSave', JSON.stringify(saveData));
+    }
+
+    function syncSaveFromState() {
+      saveData.coins        = coins;
+      saveData.paddleWidth  = paddle.width;
+      saveData.shapeIndex   = saveData.shapeIndex ?? 0;
+      saveData.shapeUnlocked= saveData.shapeUnlocked || [true,false,false,false];
+      saveData.ballSpeedLv  = saveData.ballSpeedLv || 1;
+      saveData.maxBallLevel = Math.max(1, saveData.maxBallLevel || 1);
+      saveData.currentBallLevel = Math.min(
+        saveData.maxBallLevel,
+        Math.max(1, saveData.currentBallLevel || 1)
+      );
+      saveData.maxLives = saveData.maxLives || BASE_LIVES;
+      saveLocal();
+    }
+
+    function updateUI() {
+      coinEl.textContent      = coins;
+      scoreEl.textContent     = score;
+      stageEl.textContent     = stage;
+      livesEl.textContent     = lives + ' / ' + (saveData.maxLives || BASE_LIVES);
+      shapeEl.textContent     = shapes[saveData.shapeIndex].name;
+      ballSpeedEl.textContent = saveData.ballSpeedLv;
+      ballCountEl.textContent = saveData.currentBallLevel;
+      ballMaxEl.textContent   = saveData.maxBallLevel;
+      pauseBtn.textContent    = paused ? '▶ 再開' : '⏸ ポーズ';
+      soundBtn.textContent    = soundEnabled ? '🔊 音ON' : '🔇 音OFF';
+      buddyBtn.textContent    = buddyEnabled ? '👤 お供ON' : '👤 お供OFF';
+      moveBlocksBtn.textContent = blocksMoveEnabled ? '🔀 ブロック移動ON' : '🔀 ブロック移動OFF';
+      updateBestTimeLabel();
+      updateTimerLabel();
+    }
+
+    function getBallCountFromLevel() {
+      return Math.min(5, Math.max(1, saveData.currentBallLevel || 1));
+    }
+
+    function createBlocks() {
+      blocks = [];
+      const baseRows = 4;
+      const rows = baseRows + Math.floor((stage - 1) / 2);
+      const cols = 8;
+      const appearRate = Math.min(0.5 + stage * 0.05, 0.9);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (Math.random() > appearRate) continue;
+          const baseHp = 1 + Math.floor(Math.random() * 3);
+          const hp = Math.min(4, baseHp + Math.floor((stage - 1) / 3));
+          const coin = 2 + hp * 2 + hp * hp;
+          blocks.push({ x: 20 + c * 70, y: 50 + r * 25, w: 65, h: 20, hp, coin });
+        }
+      }
+    }
+
+    function createBalls() {
+      balls = [];
+      const count = getBallCountFromLevel();
+      for (let i = 0; i < count; i++) {
+        balls.push({
+          x: 300 + (i - (count-1)/2) * 20,
+          y: 430,
+          r: 7,
+          dx: 4 * (Math.random() > 0.5 ? 1 : -1),
+          dy: -4
+        });
+      }
+    }
+
+    function resetBallAndPaddle() {
+      createBalls();
+      paddle.x = (canvas.width - paddle.width) / 2;
+      buddyState.x = paddle.x;
+    }
+
+    function resetStage() {
+      createBlocks();
+      resetBallAndPaddle();
+      statusEl.textContent = 'ステージをリセットしました（スコア・コインはそのまま）';
+      stageStartTime = performance.now();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#66bb6a';
+      ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+
+      if (buddyEnabled) {
+        const buddyWidth = paddle.width * buddy.widthRatio;
+        const buddyX = buddyState.x;
+        const buddyY = paddle.y + buddy.offsetY;
+        ctx.fillStyle = '#ffa726';
+        ctx.fillRect(buddyX, buddyY, buddyWidth, buddy.height);
+      }
+
+      balls.forEach(ball => {
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffeb3b';
+        ctx.fill();
+      });
+
+      blocks.forEach(b => {
+        if (b.hp > 0) {
+          ctx.fillStyle = `hsl(${200 + b.hp * 20}, 70%, 55%)`;
+          shapes[saveData.shapeIndex].draw(b.x, b.y, b.w, b.h);
+        }
+      });
+
+      if (paused && gameRunning && !gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '24px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('PAUSE', canvas.width / 2, canvas.height / 2);
+        ctx.textAlign = 'left';
+      }
+
+      if (!gameRunning && !gameOver && !paused) {
+        ctx.fillStyle = '#fafafa';
+        ctx.font = '18px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('▶ タップ / スペース / Aボタンでスタート', canvas.width/2, canvas.height/2);
+        ctx.textAlign = 'left';
+      }
+      if (gameOver) {
+        ctx.fillStyle = '#ff5252';
+        ctx.font = '28px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function update() {
+      // Gamepad 入力を毎フレーム反映
+      updateGamepadInput();
+
+      // Gamepad ボタン → 既存の操作に接続
+      if (virtualInputs.start) startGame();
+      if (virtualInputs.pause) togglePause();
+      if (virtualInputs.sound) toggleSound();
+      if (virtualInputs.buddy) toggleBuddy();
+      if (virtualInputs.reset) resetStage();
+
+      if (!gameRunning || gameOver || paused) return;
+
+      if (leftPressed)  paddle.x -= keyMoveSpeed;
+      if (rightPressed) paddle.x += keyMoveSpeed;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+
+      const buddyWidth = paddle.width * buddy.widthRatio;
+      const targetBuddyX = paddle.x + (paddle.width - buddyWidth) / 2;
+      const ease = 0.15;
+      buddyState.x += (targetBuddyX - buddyState.x) * ease;
+
+      // ブロックランダム移動
+      if (blocksMoveEnabled) {
+        const now = performance.now();
+        if (now - lastBlocksMoveTime > blocksMoveInterval) {
+          lastBlocksMoveTime = now;
+          const baseDx = (Math.random() - 0.5) * 20;
+          const baseDy = (Math.random() - 0.5) * 12;
+          const dx = baseDx * blocksSpeedFactor;
+          const dy = baseDy * blocksSpeedFactor;
+          blocks.forEach(b => {
+            b.x += dx;
+            b.y += dy;
+          });
+        }
+      }
+
+      const baseLv   = saveData.ballSpeedLv || 1;
+      const stageMul = 1 + (stage - 1) * 0.08;
+      const spMul    = (1 + (baseLv - 1) * 0.2) * stageMul;
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const ball = balls[i];
+        ball.x += ball.dx * spMul;
+        ball.y += ball.dy * spMul;
+
+        if (ball.x + ball.r > canvas.width || ball.x - ball.r < 0) ball.dx *= -1;
+        if (ball.y - ball.r < 0) ball.dy *= -1;
+
+        if (ball.y + ball.r > canvas.height) {
+          balls.splice(i, 1);
+          if (balls.length === 0) {
+            lives = Math.max(0, lives - 1);
+            updateUI();
+            if (lives <= 0) {
+              gameOver = true;
+              gameRunning = false;
+              statusEl.textContent = 'ライフが0になりました';
+              playSound(sndGameOver);
+            } else {
+              statusEl.textContent = 'ミス！もう一度スタートで続きから';
+              gameRunning = false;
+              resetBallAndPaddle();
+              stageStartTime = performance.now();
+            }
+          }
+          continue;
+        }
+
+        if (ball.y + ball.r > paddle.y &&
+            ball.y - ball.r < paddle.y + paddle.height &&
+            ball.x > paddle.x && ball.x < paddle.x + paddle.width) {
+          ball.dy = -Math.abs(ball.dy);
+          playSound(sndPaddle);
+        }
+
+        if (buddyEnabled) {
+          const bWidth = paddle.width * buddy.widthRatio;
+          const bX = buddyState.x;
+          const bY = paddle.y + buddy.offsetY;
+          if (ball.y + ball.r > bY &&
+              ball.y - ball.r < bY + buddy.height &&
+              ball.x > bX && ball.x < bX + bWidth) {
+            ball.dy = -Math.abs(ball.dy);
+            playSound(sndPaddle);
+          }
+        }
+
+        for (let b of blocks) {
+          if (b.hp <= 0) continue;
+          if (ball.x > b.x && ball.x < b.x + b.w &&
+              ball.y > b.y && ball.y < b.y + b.h) {
+            b.hp--;
+            ball.dy = -Math.abs(ball.dy);
+            const scoreBase = 10;
+            const stageBonus = 1 + (stage - 1) * 0.2;
+            score += Math.floor(scoreBase * stageBonus);
+            coins += b.coin;
+            updateUI();
+            syncSaveFromState();
+            playSound(sndBlock);
+            break;
+          }
+        }
+      }
+
+      const allBroken = blocks.length > 0 && blocks.every(b => b.hp <= 0);
+      if (allBroken) {
+        gameRunning = false;
+
+        if (stageStartTime != null) {
+          const now = performance.now();
+          const sec = (now - stageStartTime) / 1000;
+          if (bestStageTime == null || sec < bestStageTime) {
+            bestStageTime = sec;
+            localStorage.setItem('breakout_best_stage_time', bestStageTime.toFixed(2));
+            statusEl.textContent = 'ステージクリア！タイム ' + sec.toFixed(2) + 's（BEST更新）';
+          } else {
+            statusEl.textContent = 'ステージクリア！タイム ' + sec.toFixed(2) + 's';
+          }
+          updateBestTimeLabel();
+        } else {
+          statusEl.textContent = 'ステージクリア！次のステージへ';
+        }
+
+        stage++;
+        lives = saveData.maxLives || BASE_LIVES;
+        createBlocks();
+        resetBallAndPaddle();
+        updateUI();
+        stageStartTime = performance.now();
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function startGame() {
+      if (gameOver) {
+        stage = 1;
+        score = 0;
+        coins = saveData.coins || 0;
+        paddle.width = saveData.paddleWidth || BASE_PADDLE_WIDTH;
+        saveData.maxLives = saveData.maxLives || BASE_LIVES;
+        lives = saveData.maxLives;
+        createBlocks();
+        resetBallAndPaddle();
+        gameOver = false;
+      }
+      gameRunning = true;
+      paused = false;
+      statusEl.textContent = 'ゲーム中';
+      stageStartTime = performance.now();
+      updateUI();
+    }
+
+    function togglePause() {
+      if (!gameRunning || gameOver) return;
+      paused = !paused;
+      statusEl.textContent = paused ? 'ポーズ中 (P / Bボタン / ボタンで再開)' : 'ゲーム中';
+      updateUI();
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      updateUI();
+    }
+
+    function toggleBuddy() {
+      buddyEnabled = !buddyEnabled;
+      statusEl.textContent = buddyEnabled ? 'お供が一緒についてきます' : 'お供をOFFにしました';
+      updateUI();
+    }
+
+    function selectShape(index, cost) {
+      saveData.shapeUnlocked = saveData.shapeUnlocked || [true,false,false,false];
+      if (saveData.shapeUnlocked[index]) {
+        saveData.shapeIndex = index;
+        updateUI();
+        syncSaveFromState();
+        statusEl.textContent = '形状を切り替えました';
+        return;
+      }
+      if (coins >= cost) {
+        coins -= cost;
+        saveData.shapeUnlocked[index] = true;
+        saveData.shapeIndex = index;
+        updateUI();
+        syncSaveFromState();
+        statusEl.textContent = '形状をアンロックしました';
+      } else {
+        statusEl.textContent = 'コインが足りません';
+      }
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    pauseBtn.addEventListener('click', togglePause);
+    soundBtn.addEventListener('click', toggleSound);
+    buddyBtn.addEventListener('click', toggleBuddy);
+    resetStageBtn.addEventListener('click', resetStage);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        startGame();
+      }
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        togglePause();
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleSound();
+      }
+      if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        toggleBuddy();
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        resetStage();
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'Left')  leftPressed  = true;
+      if (e.key === 'ArrowRight'|| e.key === 'Right') rightPressed = true;
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'Left')  leftPressed  = false;
+      if (e.key === 'ArrowRight'|| e.key === 'Right') rightPressed = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      paddle.x = x - paddle.width / 2;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (!gameRunning && !gameOver) {
+        e.preventDefault();
+        startGame();
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const touch = e.touches[0];
+      const x = touch.clientX - rect.left;
+      paddle.x = x - paddle.width / 2;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+      e.preventDefault();
+    }, { passive: false });
+
+    document.getElementById('shopBtn').onclick = () => {
+      const shop = document.getElementById('shop');
+      shop.style.display = (shop.style.display === 'none' || shop.style.display === '') ? 'block' : 'none';
+    };
+
+    // パドル
+    document.getElementById('paddleBtn').onclick = () => {
+      const cost = 50;
+      const maxWidth = 260;
+      const step = 20;
+
+      const currentWidth = paddle.width;
+      const maxBought = saveData.maxBoughtPaddleWidth || BASE_PADDLE_WIDTH;
+      const nextWidth = Math.min(maxWidth, currentWidth + step);
+
+      if (currentWidth >= maxWidth) {
+        statusEl.textContent = 'これ以上パドルは大きくできません';
+        return;
+      }
+
+      if (nextWidth <= maxBought) {
+        paddle.width = nextWidth;
+        statusEl.textContent = '購入済みサイズまでは無料で拡大しました';
+        syncSaveFromState();
+        updateUI();
+        return;
+      }
+
+      if (coins >= cost) {
+        coins -= cost;
+        paddle.width = nextWidth;
+        saveData.maxBoughtPaddleWidth = nextWidth;
+        statusEl.textContent = '新しくパドルを強化しました';
+        syncSaveFromState();
+        updateUI();
+      } else {
+        statusEl.textContent = 'コインが足りません';
+      }
+    };
+
+    document.getElementById('paddleDownBtn').onclick = () => {
+      const minWidth = BASE_PADDLE_WIDTH;
+      const step = 20;
+      if (paddle.width <= minWidth) {
+        statusEl.textContent = 'これ以上小さくできません';
+        return;
+      }
+      paddle.width = Math.max(minWidth, paddle.width - step);
+      statusEl.textContent = 'パドルサイズを縮小しました（無料）';
+      syncSaveFromState();
+      updateUI();
+    };
+
+    // ボール速度
+    const ballSpeedDownBtn = document.getElementById('ballSpeedDownBtn');
+
+    ballSpeedDownBtn.onclick = () => {
+      const minLv = 1;
+      const cur = saveData.ballSpeedLv || 1;
+      if (cur > minLv) {
+        saveData.ballSpeedLv = cur - 1;
+        statusEl.textContent = 'ボール速度を落としました（無料）';
+        syncSaveFromState();
+        updateUI();
+      } else {
+        statusEl.textContent = 'これ以上遅くできません';
+      }
+    };
+
+    document.getElementById('ballSpeedBtn').onclick = () => {
+      const cost = 60;
+      const maxLv = 10;
+      const cur = saveData.ballSpeedLv || 1;
+      const maxBought = saveData.maxBoughtBallSpeedLv || 1;
+      const nextLv = Math.min(maxLv, cur + 1);
+
+      if (cur >= maxLv) {
+        statusEl.textContent = 'これ以上ボールは速くできません';
+        return;
+      }
+
+      if (nextLv <= maxBought) {
+        saveData.ballSpeedLv = nextLv;
+        statusEl.textContent = '購入済みレベルまでは無料で速度を上げました';
+        syncSaveFromState();
+        updateUI();
+        return;
+      }
+
+      if (coins >= cost) {
+        coins -= cost;
+        saveData.ballSpeedLv = nextLv;
+        saveData.maxBoughtBallSpeedLv = nextLv;
+        statusEl.textContent = '新しくボール速度を強化しました';
+        syncSaveFromState();
+        updateUI();
+      } else {
+        statusEl.textContent = 'コインが足りません';
+      }
+    };
+
+    // ライフ上限ボタン
+    const lifeMaxBtn = document.getElementById('lifeMaxBtn');
+    lifeMaxBtn.onclick = () => {
+      const cost = 70;
+      const hardCap = 10;
+      const maxBought = saveData.maxBoughtLives || BASE_LIVES;
+      const curMax = saveData.maxLives || BASE_LIVES;
+      const nextMax = Math.min(hardCap, curMax + 1);
+
+      if (curMax >= hardCap) {
+        statusEl.textContent = 'これ以上ライフ上限は増やせません';
+        return;
+      }
+
+      if (nextMax <= maxBought) {
+        saveData.maxLives = nextMax;
+        if (lives < saveData.maxLives) {
+          lives = saveData.maxLives;
+        }
+        statusEl.textContent = '購入済みライフ上限までは無料で増やしました';
+        syncSaveFromState();
+        updateUI();
+        return;
+      }
+
+      if (coins >= cost) {
+        coins -= cost;
+        saveData.maxLives = nextMax;
+        saveData.maxBoughtLives = nextMax;
+        lives = saveData.maxLives;
+        statusEl.textContent = '新しくライフ上限を強化しました（現在ライフも回復）';
+        syncSaveFromState();
+        updateUI();
+      } else {
+        statusEl.textContent = 'コインが足りません';
+      }
+    };
+
+    // 現在ライフ増減ボタン
+    const lifeCurrentDownBtn = document.getElementById('lifeCurrentDownBtn');
+    const lifeCurrentUpBtn   = document.getElementById('lifeCurrentUpBtn');
+
+    lifeCurrentDownBtn.onclick = () => {
+      if (lives > 0) {
+        lives = Math.max(0, lives - 1);
+        statusEl.textContent = '現在ライフを1つ減らしました';
+        updateUI();
+      } else {
+        statusEl.textContent = 'これ以上現在ライフは減らせません';
+      }
+    };
+
+    lifeCurrentUpBtn.onclick = () => {
+      const max = saveData.maxLives || BASE_LIVES;
+      if (lives < max) {
+        lives = Math.min(max, lives + 1);
+        statusEl.textContent = '現在ライフを1つ増やしました（上限 ' + max + ' まで）';
+        updateUI();
+      } else {
+        statusEl.textContent = '現在ライフはすでに上限です';
+      }
+    };
+
+    // ボール上限
+    document.getElementById('ballCountBtn').onclick = () => {
+      const hardCap = 5;
+
+      if ((saveData.maxBallLevel || 1) >= hardCap) {
+        statusEl.textContent = 'ボール上限はこれ以上増やせません（最大5個）';
+        return;
+      }
+
+      const cost = 80;
+      if (coins >= cost) {
+        coins -= cost;
+        saveData.maxBallLevel = Math.min(hardCap, (saveData.maxBallLevel || 1) + 1);
+        saveData.currentBallLevel = saveData.maxBallLevel;
+        resetBallAndPaddle();
+        statusEl.textContent = 'ボール上限を増やしました';
+        syncSaveFromState();
+        updateUI();
+      } else {
+        statusEl.textContent = 'コインが足りません';
+      }
+    };
+
+    document.getElementById('shape0Btn').onclick = () => selectShape(0, 0);
+    document.getElementById('shape1Btn').onclick = () => selectShape(1, 20);
+    document.getElementById('shape2Btn').onclick = () => selectShape(2, 40);
+    document.getElementById('shape3Btn').onclick = () => selectShape(3, 30);
+
+    const ballMinusBtn = document.getElementById('ballMinusBtn');
+    const ballPlusBtn  = document.getElementById('ballPlusBtn');
+
+    ballMinusBtn.onclick = () => {
+      const cur = saveData.currentBallLevel || 1;
+      if (cur > 1) {
+        saveData.currentBallLevel = cur - 1;
+        resetBallAndPaddle();
+        syncSaveFromState();
+        updateUI();
+        statusEl.textContent = 'ボール数を減らしました';
+      } else {
+        statusEl.textContent = 'これ以上は減らせません';
+      }
+    };
+
+    ballPlusBtn.onclick = () => {
+      const cur = saveData.currentBallLevel || 1;
+      const max = saveData.maxBallLevel || 1;
+      if (cur < max) {
+        saveData.currentBallLevel = cur + 1;
+        resetBallAndPaddle();
+        syncSaveFromState();
+        updateUI();
+        statusEl.textContent = 'ボール数を増やしました（上限内）';
+      } else {
+        statusEl.textContent = 'ショップで上限を買う必要があります';
+      }
+    };
+
+    document.getElementById('exportBtn').onclick = () => {
+      syncSaveFromState();
+      const dataStr = JSON.stringify(saveData, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'breakout_save.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      statusEl.textContent = 'セーブデータを書き出しました';
+    };
+
+    document.getElementById('importBtn').onclick = () => {
+      fileInput.value = '';
+      fileInput.click();
+    };
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const loaded = JSON.parse(ev.target.result);
+          saveData.coins               = loaded.coins               ?? saveData.coins;
+          saveData.paddleWidth         = loaded.paddleWidth         ?? saveData.paddleWidth;
+          saveData.maxBoughtPaddleWidth= loaded.maxBoughtPaddleWidth?? saveData.maxBoughtPaddleWidth;
+          saveData.shapeIndex          = loaded.shapeIndex          ?? saveData.shapeIndex;
+          saveData.shapeUnlocked       = loaded.shapeUnlocked       ?? saveData.shapeUnlocked;
+          saveData.ballSpeedLv         = loaded.ballSpeedLv         ?? saveData.ballSpeedLv;
+          saveData.maxBoughtBallSpeedLv= loaded.maxBoughtBallSpeedLv?? saveData.maxBoughtBallSpeedLv;
+          saveData.maxBallLevel        = loaded.maxBallLevel        ?? saveData.maxBallLevel;
+          saveData.currentBallLevel    = loaded.currentBallLevel    ?? saveData.currentBallLevel;
+          saveData.maxLives            = loaded.maxLives            ?? saveData.maxLives;
+          saveData.maxBoughtLives      = loaded.maxBoughtLives      ?? saveData.maxBoughtLives;
+
+          coins         = saveData.coins || 0;
+          stage         = 1;
+          score         = 0;
+          paddle.width  = saveData.paddleWidth || BASE_PADDLE_WIDTH;
+          saveData.maxLives = saveData.maxLives || BASE_LIVES;
+          lives         = saveData.maxLives;
+          gameOver      = false;
+          gameRunning   = false;
+          paused        = false;
+
+          createBlocks();
+          resetBallAndPaddle();
+          stageStartTime = null;
+          statusEl.textContent = 'save data;60';
+          updateUI();
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = '読み込みに失敗しました（JSONが不正）';
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    clearSaveBtn.onclick = () => {
+      const msg = '本当にセーブデータをすべて消去しますか？\n' +
+                  'コイン・アップグレード・ベストタイムなどが完全に失われます。';
+      if (!confirm(msg)) {
+        statusEl.textContent = 'セーブデータの消去をキャンセルしました';
+        return;
+      }
+      localStorage.removeItem('breakoutLifeRespecSave');
+      localStorage.removeItem('breakout_best_stage_time');
+      statusEl.textContent = 'セーブデータをすべて消去しました（ページをリロードすると初期状態になります）';
+    };
+
+    // 初期セットアップ
+    saveData.shapeUnlocked    = saveData.shapeUnlocked || [true,false,false,false];
+    saveData.shapeIndex       = saveData.shapeIndex || 0;
+    saveData.ballSpeedLv      = saveData.ballSpeedLv || 1;
+    saveData.maxBallLevel     = saveData.maxBallLevel || 1;
+    saveData.currentBallLevel = saveData.currentBallLevel || 1;
+    paddle.width              = saveData.paddleWidth || BASE_PADDLE_WIDTH;
+    saveData.maxLives         = saveData.maxLives || BASE_LIVES;
+    lives                     = saveData.maxLives;
+
+    createBlocks();
+    resetBallAndPaddle();
+    updateUI();
+    loop();
+  </script>
+</body>
+</html>
